@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="훈냐리의 냉장고">
+<meta name="theme-color" content="#1c2733">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>훈냐리의 냉장고</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+  body {
+    font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+    background: #1c2733; color: #eef3f7;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex; flex-direction: column; height: 100dvh;
+    user-select: none; -webkit-user-select: none;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px 6px;
+  }
+  header h1 { font-size: 19px; margin: 0; font-weight: 700; }
+  #status { font-size: 12px; color: #9fb4c4; }
+  #gear {
+    background: none; border: none; color: #cfe0ec; font-size: 22px;
+    padding: 4px 6px; cursor: pointer; line-height: 1;
+  }
+  #fridge { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 6px 10px 12px; min-height: 0; }
+  .row-bottom { flex: 45; display: flex; gap: 8px; min-height: 0; }
+  .compartment {
+    background: linear-gradient(160deg, #2b3a49, #22303e);
+    border: 2px solid #3d5266; border-radius: 18px;
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+    transition: border-color .15s, background .15s;
+  }
+  #comp-fridge { flex: 55; }
+  .row-bottom .compartment { flex: 1; }
+  .compartment.drop-target { border-color: #ffd166; background: linear-gradient(160deg, #3a4a3a, #2c3e33); }
+  .comp-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px 4px;
+  }
+  .comp-head .name { font-weight: 700; font-size: 15px; }
+  .comp-head .count { color: #9fb4c4; font-weight: 400; font-size: 13px; margin-left: 5px; }
+  .add-btn {
+    width: 30px; height: 30px; border-radius: 50%; border: none;
+    background: #3f8cff; color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+  }
+  .chips {
+    flex: 1; overflow-y: auto; padding: 6px 10px 12px;
+    display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .chip {
+    padding: 8px 12px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    touch-action: pan-y; cursor: pointer;
+  }
+  .chip.red { background: #c62828; border-color: #ef5350; color: #fff; }
+  .chip.orange { background: #e65100; border-color: #fb8c00; color: #fff; }
+  .chip.lifted { opacity: .35; }
+  .empty { color: #7e95a9; font-size: 13px; padding: 8px 2px; }
+  #ghost {
+    position: fixed; z-index: 50; pointer-events: none; display: none;
+    transform: translate(-50%, -130%) scale(1.08);
+    box-shadow: 0 10px 24px rgba(0,0,0,.5);
+  }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 60;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: #263646; width: 100%; max-width: 480px;
+    border-radius: 20px 20px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+  .sheet h2 { margin: 0 0 14px; font-size: 18px; }
+  .sheet label { display: block; font-size: 13px; color: #9fb4c4; margin: 12px 0 5px; }
+  .sheet input[type=text], .sheet input[type=date] {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #46586a;
+    background: #1c2733; color: #eef3f7; font-size: 16px;
+  }
+  .seg { display: flex; gap: 6px; }
+  .seg button {
+    flex: 1; padding: 10px 0; border-radius: 10px; border: 1px solid #46586a;
+    background: #1c2733; color: #cfe0ec; font-size: 14px; cursor: pointer;
+  }
+  .seg button.on { background: #3f8cff; border-color: #3f8cff; color: #fff; font-weight: 700; }
+  .btn-row { display: flex; gap: 8px; margin-top: 20px; }
+  .btn {
+    flex: 1; padding: 13px 0; border-radius: 12px; border: none;
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: #3f8cff; color: #fff; }
+  .btn.plain { background: #3a4c5e; color: #eef3f7; }
+  .btn.danger { background: #c62828; color: #fff; }
+  .detail-line { font-size: 16px; margin: 6px 0; }
+  .detail-line .k { color: #9fb4c4; font-size: 13px; display: block; }
+  .code-box {
+    font-size: 30px; font-weight: 800; letter-spacing: 4px; text-align: center;
+    background: #1c2733; border: 1px dashed #5b748c; border-radius: 12px; padding: 14px 0; margin: 10px 0;
+  }
+  .hint { font-size: 13px; color: #9fb4c4; line-height: 1.55; }
+  .menu-btn {
+    display: block; width: 100%; text-align: left; padding: 14px 4px;
+    background: none; border: none; border-bottom: 1px solid #3a4c5e;
+    color: #eef3f7; font-size: 16px; cursor: pointer;
+  }
+  .menu-btn.danger-text { color: #ff8a80; }
+  #toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff;
+    padding: 10px 18px; border-radius: 999px; font-size: 14px; z-index: 80;
+    display: none; max-width: 90vw; text-align: center;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>훈냐리의 냉장고</h1>
+  <div style="display:flex;align-items:center;gap:6px">
+    <span id="status"></span>
+    <button id="gear" aria-label="설정">⚙</button>
+  </div>
+</header>
+
+<div id="fridge">
+  <section class="compartment" id="comp-fridge" data-comp="fridge">
+    <div class="comp-head"><span><span class="name">냉장실</span><span class="count"></span></span><button class="add-btn" data-add="fridge">+</button></div>
+    <div class="chips"></div>
+  </section>
+  <div class="row-bottom">
+    <section class="compartment" id="comp-freezer1" data-comp="freezer1">
+      <div class="comp-head"><span><span class="name">냉동실 1</span><span class="count"></span></span><button class="add-btn" data-add="freezer1">+</button></div>
+      <div class="chips"></div>
+    </section>
+    <section class="compartment" id="comp-freezer2" data-comp="freezer2">
+      <div class="comp-head"><span><span class="name">냉동실 2</span><span class="count"></span></span><button class="add-btn" data-add="freezer2">+</button></div>
+      <div class="chips"></div>
+    </section>
+  </div>
+</div>
+
+<div id="ghost" class="chip"></div>
+
+<!-- 재료 추가/수정 -->
+<div class="overlay" id="formOverlay">
+  <div class="sheet">
+    <h2 id="formTitle">재료 추가</h2>
+    <label>재료명</label>
+    <input type="text" id="formName" maxlength="100" placeholder="예: 우유">
+    <label>소비기한</label>
+    <input type="date" id="formDate">
+    <label>칸</label>
+    <div class="seg" id="formSeg">
+      <button data-comp="fridge">냉장실</button>
+      <button data-comp="freezer1">냉동실 1</button>
+      <button data-comp="freezer2">냉동실 2</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn plain" id="formCancel">취소</button>
+      <button class="btn primary" id="formOk">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 재료 상세 -->
+<div class="overlay" id="detailOverlay">
+  <div class="sheet">
+    <h2 id="detailName"></h2>
+    <div class="detail-line"><span class="k">소비기한</span><span id="detailDate"></span></div>
+    <div class="detail-line"><span class="k">남은 기간</span><span id="detailDday"></span></div>
+    <div class="detail-line"><span class="k">위치</span><span id="detailComp"></span></div>
+    <div class="btn-row">
+      <button class="btn danger" id="detailDelete">삭제</button>
+      <button class="btn plain" id="detailClose">닫기</button>
+      <button class="btn primary" id="detailEdit">수정</button>
+    </div>
+  </div>
+</div>
+
+<!-- 설정/공유 -->
+<div class="overlay" id="settingsOverlay">
+  <div class="sheet">
+    <h2>공유 설정</h2>
+    <div id="settingsBody"></div>
+    <div class="btn-row"><button class="btn plain" id="settingsClose">닫기</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ===== Supabase 설정: 아래 두 값을 채우면 공유 모드, 비어 있으면 이 기기 전용 모드 ===== */
+const SUPABASE_URL = "";       // 예: "https://xxxxxxxx.supabase.co"
+const SUPABASE_KEY = "";       // publishable(anon) 키만 넣으세요. secret/service_role 키 금지
+/* ================================================================================= */
+
+const COMP_NAMES = { fridge: "냉장실", freezer1: "냉동실 1", freezer2: "냉동실 2" };
+const LS = { items: "hf_items", queue: "hf_queue", session: "hf_session", fridge: "hf_fridge_id" };
+const shared = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+let items = load(LS.items, []);       // {id,name,expiration_date,compartment,created_at,version,deleted_at}
+let queue = load(LS.queue, []);       // {id, baseVersion} — items의 현재 상태를 서버에 반영해야 함
+let session = load(LS.session, null); // {access_token, refresh_token, user_id, expires_at}
+let fridgeId = localStorage.getItem(LS.fridge) || null;
+let syncing = false;
+
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } }
+function save() {
+  localStorage.setItem(LS.items, JSON.stringify(items));
+  localStorage.setItem(LS.queue, JSON.stringify(queue));
+  if (session) localStorage.setItem(LS.session, JSON.stringify(session));
+  if (fridgeId) localStorage.setItem(LS.fridge, fridgeId); else localStorage.removeItem(LS.fridge);
+}
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 2600);
+}
+function uuid() {
+  return crypto.randomUUID ? crypto.randomUUID()
+    : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+}
+function todayStr(offset = 0) {
+  const d = new Date(); d.setDate(d.getDate() + offset);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function remainingDays(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const exp = new Date(y, m - 1, d), now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((exp - today) / 86400000);
+}
+function colorOf(item) {
+  const r = remainingDays(item.expiration_date);
+  return r <= 1 ? "red" : r <= 5 ? "orange" : "";
+}
+function visible(comp) {
+  const rank = { red: 0, orange: 1, "": 2 };
+  return items.filter(i => !i.deleted_at && i.compartment === comp)
+    .sort((a, b) => rank[colorOf(a)] - rank[colorOf(b)]
+      || a.expiration_date.localeCompare(b.expiration_date)
+      || (a.created_at || "").localeCompare(b.created_at || ""));
+}
+
+/* ---------- 렌더링 ---------- */
+function render() {
+  for (const comp of Object.keys(COMP_NAMES)) {
+    const sec = document.getElementById("comp-" + comp);
+    const list = visible(comp);
+    sec.querySelector(".count").textContent = list.length ? list.length + "개" : "";
+    const box = sec.querySelector(".chips");
+    box.innerHTML = "";
+    if (!list.length) box.innerHTML = '<div class="empty">비어 있어요. + 로 추가하세요.</div>';
+    for (const item of list) {
+      const chip = document.createElement("div");
+      chip.className = "chip " + colorOf(item);
+      chip.textContent = item.name;
+      chip.dataset.id = item.id;
+      attachChipGestures(chip, item);
+      box.appendChild(chip);
+    }
+  }
+  document.getElementById("status").textContent =
+    !shared ? "이 기기 전용" : !fridgeId ? "공유 안 됨" : queue.length ? "동기화 대기 " + queue.length : "공유 중";
+}
+
+/* ---------- 제스처: 짧은 터치=상세, 2초 길게 눌러 드래그=칸 이동 ---------- */
+let suppressTapUntil = 0;
+function attachChipGestures(chip, item) {
+  let timer = null, lifted = false, startX = 0, startY = 0, moved = false;
+  const ghost = document.getElementById("ghost");
+
+  chip.addEventListener("pointerdown", e => {
+    startX = e.clientX; startY = e.clientY; moved = false; lifted = false;
+    timer = setTimeout(() => {
+      lifted = true;
+      chip.classList.add("lifted");
+      ghost.textContent = item.name;
+      ghost.className = "chip " + colorOf(item);
+      ghost.style.display = "block";
+      moveGhost(e.clientX, e.clientY);
+      if (navigator.vibrate) navigator.vibrate(30);
+      chip.setPointerCapture(e.pointerId);
+    }, 2000);
+  });
+  chip.addEventListener("pointermove", e => {
+    if (!lifted) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > 12) { moved = true; clearTimeout(timer); }
+      return;
+    }
+    e.preventDefault();
+    moveGhost(e.clientX, e.clientY);
+    highlightDrop(e.clientX, e.clientY);
+  });
+  const end = e => {
+    clearTimeout(timer);
+    if (lifted) {
+      ghost.style.display = "none";
+      chip.classList.remove("lifted");
+      const target = dropCompAt(e.clientX, e.clientY);
+      highlightDrop(-1, -1);
+      suppressTapUntil = Date.now() + 600;
+      if (target && target !== item.compartment) {
+        mutate(item.id, { compartment: target });
+        toast(item.name + " → " + COMP_NAMES[target]);
+      }
+      lifted = false;
+    } else if (!moved && e.type === "pointerup" && Date.now() > suppressTapUntil) {
+      openDetail(item.id);
+    }
+  };
+  chip.addEventListener("pointerup", end);
+  chip.addEventListener("pointercancel", end);
+  chip.addEventListener("contextmenu", e => e.preventDefault());
+}
+function moveGhost(x, y) {
+  const g = document.getElementById("ghost");
+  g.style.left = x + "px"; g.style.top = y + "px";
+}
+function dropCompAt(x, y) {
+  for (const sec of document.querySelectorAll(".compartment")) {
+    const r = sec.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return sec.dataset.comp;
+  }
+  return null;
+}
+function highlightDrop(x, y) {
+  const target = x < 0 ? null : dropCompAt(x, y);
+  for (const sec of document.querySelectorAll(".compartment"))
+    sec.classList.toggle("drop-target", sec.dataset.comp === target);
+}
+
+/* ---------- 데이터 변경 ---------- */
+function enqueue(id, baseVersion) {
+  const q = queue.find(q => q.id === id);
+  if (q) return; // 이미 대기 중이면 최초 baseVersion 유지
+  queue.push({ id, baseVersion });
+}
+function mutate(id, patch) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  enqueue(id, item.version || 0);
+  Object.assign(item, patch);
+  save(); render(); sync();
+}
+function addItem(name, date, comp) {
+  const item = {
+    id: uuid(), name, expiration_date: date, compartment: comp,
+    created_at: new Date().toISOString(), version: 0, deleted_at: null
+  };
+  items.push(item);
+  enqueue(item.id, 0);
+  save(); render(); sync();
+}
+
+/* ---------- Supabase 통신 ---------- */
+async function api(path, opts = {}, retry = true) {
+  const headers = { "apikey": SUPABASE_KEY, "Content-Type": "application/json", ...(opts.headers || {}) };
+  if (session && opts.auth !== false) headers["Authorization"] = "Bearer " + session.access_token;
+  const res = await fetch(SUPABASE_URL + path, { ...opts, headers });
+  if (res.status === 401 && retry && session) {
+    if (await refreshSession()) return api(path, opts, false);
+  }
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch {}
+  if (!res.ok) { const e = new Error((data && (data.message || data.msg)) || ("HTTP " + res.status)); e.status = res.status; throw e; }
+  return data;
+}
+async function ensureSession() {
+  if (session && session.expires_at > Date.now() / 1000 + 60) return true;
+  if (session && await refreshSession()) return true;
+  const data = await api("/auth/v1/signup", { method: "POST", body: "{}", auth: false });
+  storeSession(data);
+  return true;
+}
+async function refreshSession() {
+  try {
+    const data = await api("/auth/v1/token?grant_type=refresh_token",
+      { method: "POST", body: JSON.stringify({ refresh_token: session.refresh_token }), auth: false }, false);
+    storeSession(data);
+    return true;
+  } catch { return false; }
+}
+function storeSession(data) {
+  session = {
+    access_token: data.access_token, refresh_token: data.refresh_token,
+    user_id: data.user.id, expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600)
+  };
+  save();
+}
+async function rpc(name, params = {}) {
+  await ensureSession();
+  return api("/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify(params) });
+}
+
+async function sync() {
+  if (!shared || !fridgeId || syncing) return;
+  syncing = true;
+  try {
+    await ensureSession();
+    // 대기 중인 변경 먼저 전송
+    while (queue.length) {
+      const q = queue[0];
+      const item = items.find(i => i.id === q.id);
+      if (!item) { queue.shift(); continue; }
+      try {
+        const saved = await pushItem(item, q.baseVersion);
+        Object.assign(item, saved);
+        queue.shift();
+      } catch (e) {
+        if (e.status === 409 || e.conflict) { queue.shift(); } // 충돌: 서버 값으로 다시 받음
+        else throw e;
+      }
+      save();
+    }
+    // 서버 상태 받기 (전송 대기 중인 항목은 건드리지 않음)
+    const rows = await api("/rest/v1/ingredients?select=*&fridge_id=eq." + fridgeId
+      + "&deleted_at=is.null&order=created_at.asc");
+    const pendingIds = new Set(queue.map(q => q.id));
+    const serverIds = new Set(rows.map(r => r.id));
+    items = items.filter(i => pendingIds.has(i.id) || serverIds.has(i.id));
+    for (const row of rows) {
+      if (pendingIds.has(row.id)) continue;
+      const idx = items.findIndex(i => i.id === row.id);
+      if (idx >= 0) items[idx] = row; else items.push(row);
+    }
+    save(); render();
+  } catch (e) {
+    // 오프라인 등: 큐에 남겨 두고 다음 주기에 재시도
+  } finally {
+    syncing = false;
+    render();
+  }
+}
+async function pushItem(item, baseVersion) {
+  const body = {
+    id: item.id, fridge_id: fridgeId, name: item.name,
+    expiration_date: item.expiration_date, compartment: item.compartment,
+    deleted_at: item.deleted_at || null, updated_by: session.user_id
+  };
+  if (baseVersion === 0) {
+    try {
+      const rows = await api("/rest/v1/ingredients", {
+        method: "POST", body: JSON.stringify({ ...body, version: 1 }),
+        headers: { "Prefer": "return=representation" }
+      });
+      return rows[0];
+    } catch (e) {
+      if (e.status !== 409) throw e;
+      const rows = await api("/rest/v1/ingredients?select=*&id=eq." + item.id);
+      if (rows[0] && rows[0].name === item.name && rows[0].compartment === item.compartment
+          && rows[0].expiration_date === item.expiration_date) return rows[0];
+      return pushItem(item, rows[0].version);
+    }
+  }
+  const rows = await api("/rest/v1/ingredients?id=eq." + item.id + "&version=eq." + baseVersion, {
+    method: "PATCH", body: JSON.stringify(body),
+    headers: { "Prefer": "return=representation" }
+  });
+  if (rows.length) return rows[0];
+  const cur = (await api("/rest/v1/ingredients?select=*&id=eq." + item.id))[0];
+  if (cur && cur.name === item.name && cur.compartment === item.compartment
+      && cur.expiration_date === item.expiration_date
+      && Boolean(cur.deleted_at) === Boolean(item.deleted_at)) return cur;
+  const e = new Error("conflict"); e.conflict = true; throw e;
+}
+
+/* ---------- 폼/상세/설정 ---------- */
+let formComp = "fridge", editingId = null, detailId = null;
+const $ = id => document.getElementById(id);
+function openOverlay(id) { $(id).classList.add("open"); }
+function closeOverlay(id) { $(id).classList.remove("open"); }
+for (const ov of document.querySelectorAll(".overlay"))
+  ov.addEventListener("click", e => { if (e.target === ov) ov.classList.remove("open"); });
+
+function setFormComp(comp) {
+  formComp = comp;
+  for (const b of $("formSeg").children) b.classList.toggle("on", b.dataset.comp === comp);
+}
+$("formSeg").addEventListener("click", e => { if (e.target.dataset.comp) setFormComp(e.target.dataset.comp); });
+
+function openForm(comp, item) {
+  editingId = item ? item.id : null;
+  $("formTitle").textContent = item ? "재료 수정" : COMP_NAMES[comp] + "에 추가";
+  $("formName").value = item ? item.name : "";
+  $("formDate").value = item ? item.expiration_date : todayStr(7);
+  setFormComp(item ? item.compartment : comp);
+  openOverlay("formOverlay");
+  if (!item) setTimeout(() => $("formName").focus(), 50);
+}
+$("formCancel").onclick = () => closeOverlay("formOverlay");
+$("formOk").onclick = () => {
+  const name = $("formName").value.trim().slice(0, 100);
+  const date = $("formDate").value;
+  if (!name) { toast("재료명을 입력하세요"); return; }
+  if (!date) { toast("소비기한을 입력하세요"); return; }
+  if (editingId) mutate(editingId, { name, expiration_date: date, compartment: formComp });
+  else addItem(name, date, formComp);
+  closeOverlay("formOverlay");
+};
+document.querySelectorAll("[data-add]").forEach(b =>
+  b.addEventListener("click", () => openForm(b.dataset.add, null)));
+
+function openDetail(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  detailId = id;
+  const r = remainingDays(item.expiration_date);
+  $("detailName").textContent = item.name;
+  $("detailDate").textContent = item.expiration_date;
+  $("detailDday").textContent = r > 0 ? "D-" + r + "일" : r === 0 ? "오늘까지 (D-Day)" : Math.abs(r) + "일 지남";
+  $("detailComp").textContent = COMP_NAMES[item.compartment];
+  openOverlay("detailOverlay");
+}
+$("detailClose").onclick = () => closeOverlay("detailOverlay");
+$("detailEdit").onclick = () => {
+  closeOverlay("detailOverlay");
+  openForm(null, items.find(i => i.id === detailId));
+};
+$("detailDelete").onclick = () => {
+  mutate(detailId, { deleted_at: new Date().toISOString() });
+  closeOverlay("detailOverlay");
+  toast("삭제했어요");
+};
+
+/* 설정/공유 */
+$("gear").onclick = () => { renderSettings(); openOverlay("settingsOverlay"); };
+$("settingsClose").onclick = () => closeOverlay("settingsOverlay");
+
+function renderSettings(code) {
+  const body = $("settingsBody");
+  if (!shared) {
+    body.innerHTML = '<p class="hint">지금은 이 기기 전용 모드입니다. 두 사람이 함께 쓰려면 Supabase 설정을 채운 뒤 다시 배포해야 합니다.</p>';
+    return;
+  }
+  if (code) {
+    body.innerHTML = '<p class="hint">아래 초대 코드를 상대방에게 알려주세요. 24시간 안에 한 번만 쓸 수 있습니다.</p>'
+      + '<div class="code-box">' + code + '</div>'
+      + '<p class="hint">상대방은 같은 링크를 열어 홈 화면에 추가한 뒤, 설정(⚙)에서 이 코드를 입력하면 됩니다.</p>';
+    return;
+  }
+  if (!fridgeId) {
+    body.innerHTML =
+      '<button class="menu-btn" id="setCreate">새 냉장고 만들고 초대 코드 받기</button>'
+      + '<label style="display:block;font-size:13px;color:#9fb4c4;margin:16px 0 5px">초대 코드로 참여</label>'
+      + '<input type="text" id="joinCode" maxlength="8" placeholder="8자리 코드" autocapitalize="characters" '
+      + 'style="width:100%;padding:12px;border-radius:10px;border:1px solid #46586a;background:#1c2733;color:#eef3f7;font-size:18px;letter-spacing:3px;text-transform:uppercase">'
+      + '<div class="btn-row"><button class="btn primary" id="setJoin">참여하기</button></div>';
+    $("setCreate").onclick = async () => {
+      try {
+        fridgeId = await rpc("create_fridge");
+        save();
+        // 로컬에 있던 재료를 공유 냉장고로 올림
+        for (const i of items) if (!i.deleted_at) enqueue(i.id, 0);
+        const code = await rpc("create_invite", { p_fridge_id: fridgeId });
+        save(); render(); renderSettings(code); sync();
+      } catch (e) { toast("실패: " + e.message); }
+    };
+    $("setJoin").onclick = async () => {
+      const code = $("joinCode").value.trim().toUpperCase();
+      if (code.length !== 8) { toast("8자리 코드를 입력하세요"); return; }
+      try {
+        const r = await rpc("join_fridge", { p_code: code });
+        if (!r.ok) { toast(r.error === "fridge_full" ? "이미 2명이 사용 중입니다" : "코드가 올바르지 않거나 만료됐습니다"); return; }
+        fridgeId = r.fridge_id;
+        items = items.filter(i => queue.some(q => q.id === i.id));
+        for (const i of items) if (!i.deleted_at) enqueue(i.id, 0);
+        save(); render(); closeOverlay("settingsOverlay");
+        toast("공유 냉장고에 참여했어요");
+        sync();
+      } catch (e) { toast("실패: " + e.message); }
+    };
+    return;
+  }
+  body.innerHTML =
+    '<p class="hint">공유 중입니다. 변경 사항은 5초 안에 상대방 화면에 반영됩니다.</p>'
+    + '<button class="menu-btn" id="setInvite">새 초대 코드 발급</button>'
+    + '<button class="menu-btn" id="setReset">공유 초기화 (상대방 내보내고 새 코드 발급)</button>'
+    + '<button class="menu-btn danger-text" id="setLeave">이 냉장고에서 나가기</button>';
+  $("setInvite").onclick = async () => {
+    try { renderSettings(await rpc("create_invite", { p_fridge_id: fridgeId })); }
+    catch (e) { toast("실패: " + e.message); }
+  };
+  $("setReset").onclick = async () => {
+    if (!confirm("상대방의 접근을 끊고 새 초대 코드를 발급할까요?")) return;
+    try { renderSettings(await rpc("reset_sharing", { p_fridge_id: fridgeId })); }
+    catch (e) { toast("실패: " + e.message + " (만든 사람만 가능합니다)"); }
+  };
+  $("setLeave").onclick = async () => {
+    if (!confirm("이 냉장고에서 나갈까요? 재료는 상대방에게 남습니다.")) return;
+    try { await rpc("leave_fridge", { p_fridge_id: fridgeId }); } catch {}
+    fridgeId = null; items = []; queue = [];
+    save(); render(); closeOverlay("settingsOverlay");
+  };
+}
+
+/* ---------- 시작 ---------- */
+render();
+if (shared) {
+  (async () => {
+    try {
+      await ensureSession();
+      if (!fridgeId) {
+        const rows = await api("/rest/v1/fridge_members?select=fridge_id&user_id=eq."
+          + session.user_id + "&order=joined_at.asc&limit=1");
+        if (rows.length) { fridgeId = rows[0].fridge_id; save(); }
+      }
+    } catch {}
+    render(); sync();
+  })();
+  setInterval(sync, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+  setInterval(render, 60000); // 자정 넘어 색상 갱신
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
