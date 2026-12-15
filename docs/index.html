@@ -199,8 +199,8 @@
 <script>
 "use strict";
 /* ===== Supabase 설정: 아래 두 값을 채우면 공유 모드, 비어 있으면 이 기기 전용 모드 ===== */
-const SUPABASE_URL = "";       // 예: "https://xxxxxxxx.supabase.co"
-const SUPABASE_KEY = "";       // publishable(anon) 키만 넣으세요. secret/service_role 키 금지
+const SUPABASE_URL = "https://oqcqlttsigysdulasrqd.supabase.co";       // 예: "https://xxxxxxxx.supabase.co"
+const SUPABASE_KEY = "sb_publishable_YCJU6K5wfJjV7FoRiUsEZw_NmuNffj-";       // publishable(anon) 키만 넣으세요. secret/service_role 키 금지
 /* ================================================================================= */
 
 const COMP_NAMES = { fridge: "냉장실", freezer1: "냉동실 1", freezer2: "냉동실 2" };
@@ -292,7 +292,7 @@ function attachChipGestures(chip, item) {
       moveGhost(e.clientX, e.clientY);
       if (navigator.vibrate) navigator.vibrate(30);
       chip.setPointerCapture(e.pointerId);
-    }, 2000);
+    }, 700);
   });
   chip.addEventListener("pointermove", e => {
     if (!lifted) {
