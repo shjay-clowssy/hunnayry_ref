@@ -40,3 +40,13 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
+
+schemes:
+  HunnyariFridge:
+    build:
+      targets:
+        HunnyariFridge: all
+    run:
+      config: Release
+    archive:
+      config: Release

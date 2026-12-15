@@ -22,8 +22,19 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Prepare iOS platform
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          if ! xcodebuild -showsdks | grep -q "iphoneos"; then
+            echo "iOS platform missing, downloading..."
+            sudo xcodebuild -runFirstLaunch || true
+            xcodebuild -downloadPlatform iOS
+          fi
+
       - name: Build unsigned app
         run: |
+          set -o pipefail
           xcodebuild \
             -project HunnyariFridge.xcodeproj \
             -scheme HunnyariFridge \
@@ -32,7 +43,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            build
+            build 2>&1 | tee build.log
 
       - name: Package unsigned IPA
         run: |
