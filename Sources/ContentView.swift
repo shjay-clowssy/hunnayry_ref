@@ -207,12 +207,12 @@ struct ContentView: View {
             onDragChanged: { ingredient, location in
                 draggingIngredient = ingredient
                 dragLocation = location
-                dropTarget = compartment(at: location)
+                dropTarget = self.compartment(at: location)
             },
             onDragEnded: { ingredient, location in
                 suppressTapUntil[ingredient.id] = Date().addingTimeInterval(0.6)
                 liftedIngredientId = nil
-                if location != .zero, let target = compartment(at: location) {
+                if location != .zero, let target = self.compartment(at: location) {
                     store.move(ingredient, to: target)
                 }
                 draggingIngredient = nil

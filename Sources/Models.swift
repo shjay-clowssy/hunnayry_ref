@@ -115,7 +115,7 @@ enum DateRules {
     }
 
     static func remainingDays(expirationDate: String, on date: Date = Date()) -> Int {
-        guard let expiration = date(from: expirationDate) else { return 999 }
+        guard let expiration = Self.date(from: expirationDate) else { return 999 }
         let todayParts = calendar.dateComponents([.year, .month, .day], from: date)
         var todayComponents = DateComponents()
         todayComponents.year = todayParts.year
