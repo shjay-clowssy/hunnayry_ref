@@ -164,6 +164,16 @@
   .recipe-src { font-size: 12px; color: #9fb4c4; margin-top: 3px; }
   #recipeList { max-height: 62dvh; overflow-y: auto; }
   .btn.recipe { background: #6a4c93; color: #fff; }
+  #cookBtn {
+    background: #6a4c93; color: #fff; border: none; border-radius: 999px;
+    padding: 7px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .pick-chip {
+    padding: 9px 14px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.3); cursor: pointer;
+  }
+  .pick-chip.on { background: #6a4c93; border-color: #b39ddb; color: #fff; }
+  #pickList { display: flex; flex-wrap: wrap; gap: 8px; max-height: 50dvh; overflow-y: auto; }
   #toast {
     position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
     transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff;
@@ -177,6 +187,7 @@
   <h1>훈냐리의 냉장고</h1>
   <div style="display:flex;align-items:center;gap:6px">
     <span id="status"></span>
+    <button id="cookBtn">요리 찾기</button>
     <button id="gear" aria-label="설정">⚙</button>
   </div>
 </header>
@@ -274,6 +285,19 @@
     <div class="btn-row">
       <button class="btn plain" id="recipeFallback">만개의레시피에서 직접 검색</button>
       <button class="btn primary" id="recipeClose">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 재료 선택 -->
+<div class="overlay" id="pickOverlay">
+  <div class="sheet">
+    <h2>어떤 재료로 요리할까요?</h2>
+    <p class="hint" style="margin-top:0">재료를 여러 개 고르면 그 재료들을 함께 쓰는 요리를 찾습니다.</p>
+    <div id="pickList"></div>
+    <div class="btn-row">
+      <button class="btn plain" id="pickCancel">취소</button>
+      <button class="btn recipe" id="pickSearch">레시피 찾기</button>
     </div>
   </div>
 </div>
@@ -714,18 +738,53 @@ $("detailDelete").onclick = () => {
 
 /* 레시피 */
 let recipeQuery = "";
-$("detailRecipe").onclick = async () => {
-  const item = items.find(i => i.id === detailId);
-  if (!item) return;
-  recipeQuery = item.name;
+const picked = new Set();
+function openPicker(preselectId) {
+  picked.clear();
+  if (preselectId) picked.add(preselectId);
+  const actives = items.filter(i => !i.deleted_at && i.status === "active")
+    .sort((a, b) => a.expiration_date.localeCompare(b.expiration_date));
+  const box = $("pickList");
+  box.innerHTML = actives.length ? "" : '<div class="empty">냉장고에 재료가 없어요.</div>';
+  for (const item of actives) {
+    const chip = document.createElement("button");
+    chip.className = "pick-chip" + (picked.has(item.id) ? " on" : "");
+    const r = remainingDays(item.expiration_date);
+    chip.textContent = item.name + (r <= 5 ? " (" + (r <= 0 ? "오늘까지" : "D-" + r) + ")" : "");
+    chip.onclick = () => {
+      if (picked.has(item.id)) picked.delete(item.id); else picked.add(item.id);
+      chip.classList.toggle("on");
+      updatePickBtn();
+    };
+    box.appendChild(chip);
+  }
+  updatePickBtn();
+  openOverlay("pickOverlay");
+}
+function updatePickBtn() {
+  $("pickSearch").textContent = picked.size ? "레시피 찾기 (" + picked.size + "개 재료)" : "재료를 골라주세요";
+}
+$("cookBtn").onclick = () => openPicker(null);
+$("pickCancel").onclick = () => closeOverlay("pickOverlay");
+$("pickSearch").onclick = () => {
+  if (!picked.size) { toast("재료를 하나 이상 골라주세요"); return; }
+  const names = items.filter(i => picked.has(i.id)).map(i => i.name.trim());
+  closeOverlay("pickOverlay");
+  searchRecipes(names);
+};
+$("detailRecipe").onclick = () => {
   closeOverlay("detailOverlay");
-  $("recipeTitle").textContent = item.name + " 요리";
+  openPicker(detailId);
+};
+async function searchRecipes(names) {
+  recipeQuery = names.join(" ");
+  $("recipeTitle").textContent = names.join(" + ") + " 요리";
   $("recipeList").innerHTML = '<div class="empty">레시피를 찾는 중…</div>';
   openOverlay("recipeOverlay");
   try {
     await ensureSession();
     const data = await api("/functions/v1/recipe-search", {
-      method: "POST", body: JSON.stringify({ q: item.name })
+      method: "POST", body: JSON.stringify({ q: recipeQuery })
     });
     const list = (data && data.recipes) || [];
     if (!list.length) throw new Error("empty");
@@ -742,7 +801,7 @@ $("detailRecipe").onclick = async () => {
   } catch (e) {
     $("recipeList").innerHTML = '<div class="empty">레시피를 불러오지 못했어요. 아래 버튼으로 직접 검색해 보세요.</div>';
   }
-};
+}
 $("recipeClose").onclick = () => closeOverlay("recipeOverlay");
 $("recipeFallback").onclick = () => {
   window.open("https://www.10000recipe.com/recipe/list.html?q=" + encodeURIComponent(recipeQuery), "_blank");
