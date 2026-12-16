@@ -174,13 +174,19 @@
   }
   #photoBtn { background: #2e7d6b; }
   #photoPreview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; display: none; }
-  .photo-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
-  .photo-row input[type=text] { flex: 1.2; }
-  .photo-row input[type=date] { flex: 1; }
-  .photo-row input {
-    padding: 10px; border-radius: 10px; border: 1px solid #46586a;
-    background: #1c2733; color: #eef3f7; font-size: 15px; min-width: 0;
+  .photo-row {
+    background: rgba(255,255,255,.05); border: 1px solid #31445a;
+    border-radius: 12px; padding: 10px; margin-bottom: 8px;
   }
+  .photo-row .line1 { display: flex; gap: 6px; align-items: center; }
+  .photo-row .line2 { display: flex; gap: 6px; margin-top: 6px; }
+  .photo-row .line2 > * { flex: 1; min-width: 0; }
+  .photo-row input, .photo-row select {
+    padding: 10px 8px; border-radius: 10px; border: 1px solid #46586a;
+    background: #1c2733; color: #eef3f7; font-size: 14px; min-width: 0;
+  }
+  .photo-row input[type=text] { flex: 1; font-size: 16px; font-weight: 600; }
+  .photo-row label { font-size: 11px; color: #9fb4c4; display: block; margin-bottom: 3px; }
   .photo-del {
     background: #c62828; color: #fff; border: none; border-radius: 8px;
     width: 34px; height: 38px; font-size: 16px; cursor: pointer; flex-shrink: 0;
@@ -349,15 +355,6 @@
     <div id="photoStatus" class="hint" style="margin-top:10px"></div>
     <div id="photoList"></div>
     <button class="menu-btn" id="photoAddRow" style="display:none">+ 행 추가</button>
-    <label style="display:block;font-size:13px;color:#9fb4c4;margin:12px 0 5px">넣을 칸</label>
-    <div class="seg" id="photoSeg">
-      <button data-comp="fridge">냉장실</button>
-      <button data-comp="freezer1">냉동실 1</button>
-      <button data-comp="freezer2">냉동실 2</button>
-      <button data-comp="room">실온</button>
-    </div>
-    <label id="photoAddedLabel" style="display:block;font-size:13px;color:#9fb4c4;margin:12px 0 5px">냉장고에 들어간 날</label>
-    <input type="date" id="photoAdded" style="width:100%;padding:12px;border-radius:10px;border:1px solid #46586a;background:#1c2733;color:#eef3f7;font-size:16px">
     <div class="btn-row">
       <button class="btn plain" id="photoCancel">취소</button>
       <button class="btn primary" id="photoOk">모두 추가</button>
@@ -893,20 +890,11 @@ $("recipeFallback").onclick = () => {
 };
 
 /* 사진으로 추가 */
-let photoComp = "fridge";
-function setPhotoComp(comp) {
-  photoComp = comp;
-  for (const b of $("photoSeg").children) b.classList.toggle("on", b.dataset.comp === comp);
-  $("photoAddedLabel").textContent = comp === "room" ? "실온에 보관된 날" : "냉장고에 들어간 날";
-}
-$("photoSeg").addEventListener("click", e => { if (e.target.dataset.comp) setPhotoComp(e.target.dataset.comp); });
 $("photoBtn").onclick = () => {
   $("photoList").innerHTML = "";
   $("photoStatus").textContent = "영수증이나 식재료 사진을 찍으면 물품을 자동으로 정리합니다.";
   $("photoPreview").style.display = "none";
   $("photoAddRow").style.display = "none";
-  $("photoAdded").value = todayStr();
-  setPhotoComp("fridge");
   openOverlay("photoOverlay");
 };
 $("photoCancel").onclick = () => closeOverlay("photoOverlay");
@@ -914,9 +902,19 @@ $("photoPick").onclick = () => $("photoInput").click();
 function addPhotoRow(name) {
   const row = document.createElement("div");
   row.className = "photo-row";
-  row.innerHTML = '<input type="text" maxlength="100"><input type="date"><button class="photo-del">×</button>';
-  row.children[0].value = name || "";
-  row.children[1].value = todayStr(7);
+  row.innerHTML =
+    '<div class="line1"><input type="text" maxlength="100" placeholder="재료명"><button class="photo-del">×</button></div>'
+    + '<div class="line2">'
+    + '<div><label>넣을 칸</label><select>'
+    + '<option value="fridge">냉장실</option><option value="freezer1">냉동실 1</option>'
+    + '<option value="freezer2">냉동실 2</option><option value="room">실온</option>'
+    + '</select></div>'
+    + '<div><label>들어간 날</label><input type="date" class="added"></div>'
+    + '<div><label>소비기한</label><input type="date" class="exp"></div>'
+    + '</div>';
+  row.querySelector('input[type=text]').value = name || "";
+  row.querySelector(".added").value = todayStr();
+  row.querySelector(".exp").value = todayStr(7);
   row.querySelector(".photo-del").onclick = () => row.remove();
   $("photoList").appendChild(row);
 }
@@ -966,18 +964,19 @@ function shrinkImage(file) {
   });
 }
 $("photoOk").onclick = () => {
-  const added = $("photoAdded").value || todayStr();
   let count = 0;
   for (const row of $("photoList").children) {
-    const name = row.children[0].value.trim().slice(0, 100);
-    const date = row.children[1].value || todayStr(7);
+    const name = row.querySelector('input[type=text]').value.trim().slice(0, 100);
     if (!name) continue;
-    addItem(name, date, photoComp, added);
+    const comp = row.querySelector("select").value;
+    const added = row.querySelector(".added").value || todayStr();
+    const date = row.querySelector(".exp").value || todayStr(7);
+    addItem(name, date, comp, added);
     count++;
   }
   if (!count) { toast("추가할 물품이 없어요"); return; }
   closeOverlay("photoOverlay");
-  toast(count + "개 재료를 " + COMP_NAMES[photoComp] + "에 넣었어요");
+  toast(count + "개 재료를 각 칸에 넣었어요");
 };
 
 /* 설정/공유 */
