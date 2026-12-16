@@ -24,7 +24,7 @@
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 14px 6px;
   }
-  header h1 { font-size: 19px; margin: 0; font-weight: 700; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; white-space: nowrap; }
   #status { font-size: 12px; color: #9fb4c4; }
   #gear {
     background: none; border: none; color: #cfe0ec; font-size: 22px;
@@ -170,7 +170,13 @@
   .btn.recipe { background: #6a4c93; color: #fff; }
   #cookBtn, #photoBtn {
     background: #6a4c93; color: #fff; border: none; border-radius: 999px;
-    padding: 7px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+    padding: 7px 11px; font-size: 13px; font-weight: 700; cursor: pointer;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  #status { white-space: nowrap; }
+  @media (max-width: 430px) {
+    header h1 { font-size: 16px; }
+    #status { display: none; }
   }
   #photoBtn { background: #2e7d6b; }
   #photoPreview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; display: none; }
@@ -348,7 +354,7 @@
   <div class="sheet">
     <h2>사진으로 재료 추가</h2>
     <img id="photoPreview" alt="">
-    <input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none">
+    <input type="file" id="photoInput" accept="image/*" style="display:none">
     <div class="btn-row" style="margin-top:12px">
       <button class="btn plain" id="photoPick">사진 찍기 / 고르기</button>
     </div>
