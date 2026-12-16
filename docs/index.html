@@ -152,6 +152,18 @@
   .drop-zone.hot { border-color: #ffd166; transform: scale(1.03); }
   .btn.yum { background: #2e7d32; color: #fff; }
   .btn.yuck { background: #8d4e1f; color: #fff; }
+  .recipe-card {
+    display: flex; gap: 12px; align-items: center; padding: 10px 0;
+    border-bottom: 1px solid #31445a; cursor: pointer; text-decoration: none; color: inherit;
+  }
+  .recipe-card img {
+    width: 72px; height: 72px; object-fit: cover; border-radius: 12px; flex-shrink: 0;
+    background: #1c2733;
+  }
+  .recipe-title { font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .recipe-src { font-size: 12px; color: #9fb4c4; margin-top: 3px; }
+  #recipeList { max-height: 62dvh; overflow-y: auto; }
+  .btn.recipe { background: #6a4c93; color: #fff; }
   #toast {
     position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
     transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff;
@@ -240,6 +252,9 @@
     <div class="detail-line"><span class="k">들어간 날</span><span id="detailAdded"></span></div>
     <div class="detail-line"><span class="k">위치</span><span id="detailComp"></span></div>
     <div class="btn-row">
+      <button class="btn recipe" id="detailRecipe">이 재료로 요리하기</button>
+    </div>
+    <div class="btn-row">
       <button class="btn yum" id="detailYum">냠</button>
       <button class="btn yuck" id="detailYuck">퉤</button>
     </div>
@@ -247,6 +262,18 @@
       <button class="btn danger" id="detailDelete">삭제</button>
       <button class="btn plain" id="detailClose">닫기</button>
       <button class="btn primary" id="detailEdit">수정</button>
+    </div>
+  </div>
+</div>
+
+<!-- 레시피 -->
+<div class="overlay" id="recipeOverlay">
+  <div class="sheet">
+    <h2 id="recipeTitle">레시피</h2>
+    <div id="recipeList"></div>
+    <div class="btn-row">
+      <button class="btn plain" id="recipeFallback">만개의레시피에서 직접 검색</button>
+      <button class="btn primary" id="recipeClose">닫기</button>
     </div>
   </div>
 </div>
@@ -683,6 +710,42 @@ $("detailDelete").onclick = () => {
   mutate(detailId, { deleted_at: new Date().toISOString() });
   closeOverlay("detailOverlay");
   toast("삭제했어요");
+};
+
+/* 레시피 */
+let recipeQuery = "";
+$("detailRecipe").onclick = async () => {
+  const item = items.find(i => i.id === detailId);
+  if (!item) return;
+  recipeQuery = item.name;
+  closeOverlay("detailOverlay");
+  $("recipeTitle").textContent = item.name + " 요리";
+  $("recipeList").innerHTML = '<div class="empty">레시피를 찾는 중…</div>';
+  openOverlay("recipeOverlay");
+  try {
+    await ensureSession();
+    const data = await api("/functions/v1/recipe-search", {
+      method: "POST", body: JSON.stringify({ q: item.name })
+    });
+    const list = (data && data.recipes) || [];
+    if (!list.length) throw new Error("empty");
+    $("recipeList").innerHTML = "";
+    for (const r of list) {
+      const a = document.createElement("a");
+      a.className = "recipe-card";
+      a.href = r.url; a.target = "_blank"; a.rel = "noopener";
+      a.innerHTML = '<img loading="lazy" alt=""><div><div class="recipe-title"></div><div class="recipe-src">만개의레시피</div></div>';
+      a.querySelector("img").src = r.image || "";
+      a.querySelector(".recipe-title").textContent = r.title;
+      $("recipeList").appendChild(a);
+    }
+  } catch (e) {
+    $("recipeList").innerHTML = '<div class="empty">레시피를 불러오지 못했어요. 아래 버튼으로 직접 검색해 보세요.</div>';
+  }
+};
+$("recipeClose").onclick = () => closeOverlay("recipeOverlay");
+$("recipeFallback").onclick = () => {
+  window.open("https://www.10000recipe.com/recipe/list.html?q=" + encodeURIComponent(recipeQuery), "_blank");
 };
 
 /* 설정/공유 */
