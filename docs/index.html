@@ -61,6 +61,7 @@
     background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25);
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     touch-action: pan-y; cursor: pointer;
+    -webkit-touch-callout: none;
   }
   .chip.red { background: #c62828; border-color: #ef5350; color: #fff; }
   .chip.orange { background: #e65100; border-color: #fb8c00; color: #fff; }
@@ -141,6 +142,7 @@
   #dropZones {
     position: fixed; left: 10px; right: 10px; z-index: 55; display: none; gap: 8px;
     bottom: calc(64px + env(safe-area-inset-bottom));
+    pointer-events: none;
   }
   #dropZones.show { display: flex; }
   .drop-zone {
@@ -174,6 +176,13 @@
   }
   .pick-chip.on { background: #6a4c93; border-color: #b39ddb; color: #fff; }
   #pickList { display: flex; flex-wrap: wrap; gap: 8px; max-height: 50dvh; overflow-y: auto; }
+  #ptr {
+    position: fixed; top: calc(env(safe-area-inset-top) + 6px); left: 50%;
+    transform: translate(-50%, -60px); z-index: 70;
+    background: #3f8cff; color: #fff; font-size: 13px; font-weight: 700;
+    padding: 8px 16px; border-radius: 999px; transition: transform .15s;
+    pointer-events: none; white-space: nowrap;
+  }
   #toast {
     position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
     transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff;
@@ -311,6 +320,7 @@
   </div>
 </div>
 
+<div id="ptr">당겨서 새로고침</div>
 <div id="toast"></div>
 
 <script>
@@ -400,14 +410,28 @@ function render() {
 
 /* ---------- 제스처: 짧은 터치=상세, 2초 길게 눌러 드래그=칸 이동 ---------- */
 let suppressTapUntil = 0;
+function resetDragVisuals() {
+  document.getElementById("ghost").style.display = "none";
+  document.getElementById("dropZones").classList.remove("show");
+  document.querySelectorAll(".chip.lifted").forEach(c => c.classList.remove("lifted"));
+  document.querySelectorAll(".compartment.drop-target").forEach(c => c.classList.remove("drop-target"));
+  document.querySelectorAll(".drop-zone.hot").forEach(c => c.classList.remove("hot"));
+}
+window.addEventListener("blur", resetDragVisuals);
+document.addEventListener("visibilitychange", () => { if (document.hidden) resetDragVisuals(); });
+document.addEventListener("touchcancel", resetDragVisuals, { passive: true });
 function attachChipGestures(chip, item) {
   let timer = null, lifted = false, startX = 0, startY = 0, moved = false;
   const ghost = document.getElementById("ghost");
 
   chip.addEventListener("pointerdown", e => {
     startX = e.clientX; startY = e.clientY; moved = false; lifted = false;
+    const scroller = chip.closest(".chips");
+    const cancelOnScroll = () => { if (!lifted) clearTimeout(timer); };
+    if (scroller) scroller.addEventListener("scroll", cancelOnScroll, { passive: true, once: true });
     timer = setTimeout(() => {
       lifted = true;
+      setTimeout(() => { if (lifted) { lifted = false; resetDragVisuals(); } }, 10000);
       chip.classList.add("lifted");
       ghost.textContent = item.name;
       ghost.className = "chip " + colorOf(item);
@@ -429,6 +453,7 @@ function attachChipGestures(chip, item) {
   });
   const end = e => {
     clearTimeout(timer);
+    if (!lifted) resetDragVisuals();
     if (lifted) {
       ghost.style.display = "none";
       document.getElementById("dropZones").classList.remove("show");
@@ -894,6 +919,40 @@ $("rankSeg").addEventListener("click", e => {
   for (const b of $("rankSeg").children) b.classList.toggle("on", b.dataset.status === rankStatus);
   renderRecords();
 });
+
+/* ---------- 당겨서 새로고침 ---------- */
+(() => {
+  const ptr = document.getElementById("ptr");
+  let startY = null, dy = 0, refreshing = false;
+  document.addEventListener("touchstart", e => {
+    if (refreshing || document.querySelector(".overlay.open")) { startY = null; return; }
+    const scroller = e.target.closest(".chips, #recordView, #recipeList, #pickList");
+    if (scroller && scroller.scrollTop > 0) { startY = null; return; }
+    startY = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (startY === null) return;
+    dy = e.touches[0].clientY - startY;
+    if (dy > 10) {
+      const shown = Math.min(dy * 0.5, 64);
+      ptr.style.transform = "translate(-50%, " + (shown - 20) + "px)";
+      ptr.textContent = dy > 80 ? "놓으면 새로고침" : "당겨서 새로고침";
+    }
+  }, { passive: true });
+  document.addEventListener("touchend", async () => {
+    if (startY === null) return;
+    const should = dy > 80;
+    startY = null; dy = 0;
+    if (!should) { ptr.style.transform = "translate(-50%, -60px)"; return; }
+    refreshing = true;
+    ptr.textContent = "새로고침 중…";
+    ptr.style.transform = "translate(-50%, 8px)";
+    try { await sync(); render(); toast("새로고침했어요"); }
+    catch { toast("새로고침 실패"); }
+    ptr.style.transform = "translate(-50%, -60px)";
+    refreshing = false;
+  });
+})();
 
 /* ---------- 시작 ---------- */
 render();
